@@ -1,0 +1,6 @@
+-r requirements.txt
+mlflow
+evidently>=0.7,<0.8
+dvc
+pytest
+httpx

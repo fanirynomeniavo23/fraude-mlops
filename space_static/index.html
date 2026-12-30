@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Détection de fraude bancaire</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:#eef2f6;--panel:#fff;--ink:#14273f;--soft:#56687f;--line:#c9d3df;--main:#1f5fa8;--ok:#197a52;--bad:#b3263b}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1a29;--panel:#172538;--ink:#e8eef6;--soft:#a3b3c7;--line:#31445e;--main:#6ea8ee;--ok:#55c794;--bad:#ff7a8a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+main{max-width:44rem;margin:auto;padding:2rem 1rem}
+h1{margin:0 0 .3rem;font-size:1.8rem}
+p{color:var(--soft);margin:.3rem 0 1rem}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:1.2rem;margin:1rem 0}
+button,input,textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+button{padding:.55rem 1rem;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--main);box-shadow:inset 0 0 0 1px var(--main)}
+#run{width:100%;margin-top:1rem;background:var(--main);color:var(--panel);border-color:var(--main);font-weight:600}
+label{display:block;margin-top:1rem}
+input,textarea{width:100%;padding:.5rem}
+textarea{height:12rem;font-size:.85rem}
+summary{cursor:pointer;margin-top:1rem;color:var(--soft)}
+#verdict{font-size:1.6rem;font-weight:600;margin:0;color:var(--ink)}
+.bar{position:relative;height:14px;border:1px solid var(--line);border-radius:7px;margin:.8rem 0}
+#fill{height:100%;width:0;border-radius:7px}
+#mark{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--ink)}
+dl{display:flex;flex-wrap:wrap;gap:2rem;margin:0}
+dd{margin:0;font-size:1.4rem;font-weight:600}
+dt{color:var(--soft)}
+</style>
+</head>
+<body>
+<main>
+<h1>Détection de fraude bancaire</h1>
+<p>Choisissez une transaction, puis analysez-la. Le modèle (régression logistique) s’exécute dans votre navigateur.</p>
+<section>
+<button id="normale">Transaction normale</button>
+<button id="fraude">Transaction frauduleuse</button>
+<label for="amount">Montant de la transaction</label>
+<input id="amount" type="number" step="0.01" min="0">
+<details><summary>Voir toutes les variables (V1 à V28 anonymisées)</summary>
+<textarea id="input" aria-label="Variables au format JSON"></textarea></details>
+<button id="run">Analyser la transaction</button>
+</section>
+<section aria-live="polite">
+<p id="verdict">En attente d’analyse</p>
+<div class="bar"><div id="fill"></div><div id="mark"></div></div>
+<p id="detail">Le trait indique le seuil d’alerte.</p>
+</section>
+<section>
+<p>Performance mesurée sur les transactions les plus récentes, non utilisées à l’entraînement</p>
+<dl id="scores"></dl>
+</section>
+</main>
+<script>
+const M = {"scores": {"Fraudes d\u00e9tect\u00e9es": "67%", "Alertes justes": "93%", "PR-AUC": "0.74"}, "features": ["V1", "V2", "V3", "V4", "V5", "V6", "V7", "V8", "V9", "V10", "V11", "V12", "V13", "V14", "V15", "V16", "V17", "V18", "V19", "V20", "V21", "V22", "V23", "V24", "V25", "V26", "V27", "V28", "Amount"], "mean": [-0.16985112389082171, 0.04076294880030174, 0.49302906593299517, 0.1174269099204128, -0.17609392934134277, 0.05822275579193713, -0.08066507553755208, 0.032225902328519865, 0.018873423534429522, -0.029858006421115475, 0.19292301528925704, -0.09756721182610377, 0.06494457331078515, 0.08216699907757487, 0.13312149033030038, -0.007648051571339502, 0.0419339913168154, -0.050947863739716694, -0.019292740828790202, 0.030947637611793713, -0.028287059527710105, -0.08374322543180938, -0.02245763198067185, 0.00900854591754168, 0.09227439660040017, 0.01261049743074138, 0.002093776796221252, 0.002441300574922016, 87.33692428782098], "scale": [1.8505263305548838, 1.6108676923452092, 1.3832364076613732, 1.371902114827358, 1.338604807893039, 1.2951249268634977, 1.2085116529640056, 1.2276227356208613, 1.1522910779092013, 1.096863713280931, 1.0471279158038058, 1.1430249318129913, 1.0483976945806144, 0.9783111940095541, 0.9505277391815756, 0.8829862079592041, 0.9129576642444547, 0.8348893291484044, 0.8126364062132272, 0.7258313392615167, 0.743709063613593, 0.6673141522362712, 0.5845120874986535, 0.5987568704876326, 0.46550755090353596, 0.4906673157495211, 0.39194904623614746, 0.30731724893280626, 245.95300671064942], "coef": [0.7641983717810718, 0.8012000773096453, 0.49272147429107616, 1.112265739126376, 0.5245254072113193, -0.7363551490342128, -0.5059400927776456, -0.47922902201369544, -0.4332183015603846, -0.6516974833195405, 0.36333001845256696, -1.065924140686871, -0.4550772430162063, -1.05526589945626, -0.04736218419548242, -0.5134914257099283, -0.3938224382105034, -0.05075773288312623, 0.07139784050554746, -0.6410287764198692, 0.020358919870366164, 0.506200832942342, 0.1176385624008123, -0.4581441714223117, 0.17009639197314014, -0.12341690586950231, -0.06152542330945984, 0.09920081084832841, 1.5618741225968487], "intercept": -3.5299679482185757, "threshold": 0.9999767049128776, "fraude": {"V1": -4.32060921481281, "V2": 3.19993870654465, "V3": -5.79973605389345, "V4": 6.50233023566696, "V5": 0.378479252807864, "V6": -1.94824637096657, "V7": -2.16785950480668, "V8": -0.728206711605414, "V9": -1.97723831745674, "V10": -3.47341070390428, "V11": 4.56919375212135, "V12": -9.32115263136084, "V13": -1.59251765115386, "V14": -14.2668362798028, "V15": 0.467776602458787, "V16": -4.06620855488173, "V17": -6.62696817708246, "V18": -1.43715841938037, "V19": -0.215409738450978, "V20": -0.263686068021973, "V21": 0.47666042483552, "V22": 0.434278328284482, "V23": -0.13693991841301, "V24": -0.620071695417129, "V25": 0.642530576414265, "V26": 0.28071734804164, "V27": -2.64910674899003, "V28": 0.533640939848599, "Amount": 1.0}, "normale": {"V1": -40.4701418378475, "V2": -37.5204315794514, "V3": -17.4744213700383, "V4": 11.4278094860755, "V5": -4.33693730780063, "V6": 0.456246068391418, "V7": 2.11372224119426, "V8": -6.39510609975375, "V9": 4.2528811419291, "V10": 0.794049148189986, "V11": 1.93697562743512, "V12": 3.50595107022787, "V13": 3.85601302041967, "V14": 1.71966406370965, "V15": 5.68589905159432, "V16": 5.7203202159035, "V17": 0.128214012704267, "V18": -1.76287041719569, "V19": 0.296076837476149, "V20": -16.5679561081808, "V21": -0.649426781633128, "V22": -4.06576242407631, "V23": -20.7573580506534, "V24": 0.810500154327385, "V25": -3.47798116718688, "V26": -0.608198727924772, "V27": 2.47959143004115, "V28": -1.13332037045556, "Amount": 157.43}};
+const $ = id => document.getElementById(id);
+const pct = v => (100 * v).toLocaleString("fr-FR", {maximumFractionDigits: 1}) + " %";
+function reset() {
+  $("verdict").textContent = "En attente d’analyse";
+  $("verdict").style.color = "";
+  $("fill").style.width = "0";
+  $("detail").textContent = "Le trait indique le seuil d’alerte.";
+}
+for (const name of ["normale", "fraude"]) {
+  $(name).onclick = () => {
+    $("input").value = JSON.stringify(M[name], null, 1);
+    $("amount").value = M[name].Amount;
+    for (const n of ["normale", "fraude"]) $(n).setAttribute("aria-pressed", n === name);
+    reset();
+  };
+}
+$("run").onclick = () => {
+  try {
+    const t = JSON.parse($("input").value);
+    t.Amount = $("amount").valueAsNumber;
+    let z = M.intercept;
+    M.features.forEach((f, i) => {
+      if (!Number.isFinite(t[f])) throw new Error(f);
+      z += M.coef[i] * (t[f] - M.mean[i]) / M.scale[i];
+    });
+    const p = 1 / (1 + Math.exp(-z));
+    const bad = p >= M.threshold;
+    const color = bad ? "var(--bad)" : "var(--ok)";
+    $("verdict").textContent = bad ? "Fraude suspectée" : "Transaction normale";
+    $("verdict").style.color = color;
+    $("fill").style.background = color;
+    $("fill").style.width = 100 * p + "%";
+    $("detail").textContent = "Probabilité de fraude : " + pct(p) + ". Seuil d’alerte : " + pct(M.threshold) + ".";
+  } catch (e) {
+    reset();
+    $("verdict").textContent = "Vérifiez le montant et les variables";
+  }
+};
+$("mark").style.left = 100 * M.threshold + "%";
+for (const [label, value] of Object.entries(M.scores))
+  $("scores").insertAdjacentHTML("beforeend", "<div><dt>" + label + "</dt><dd>" + value + "</dd></div>");
+$("normale").click();
+</script>
+</body>
+</html>
